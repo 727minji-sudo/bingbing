@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>용사의 하루</title>
+<meta name="claude:search" content="쯔꾸르(RPG Maker) 스타일의 작은 도트 RPG 게임. 마을과 숲을 돌아다니며 주민과 대화하고 상자를 열고 슬라임, 독버섯, 박쥐, 유령 같은 마물과 싸워 레벨을 올리고, 숨겨진 열쇠로 소꿉친구의 집을 열어 스킬을 배운 뒤, 동굴의 보스인 여자 마왕과 턴제 전투(공격, 행동, 아이템, 도망)를 벌인다. 마왕에게 계속 말을 걸면 선택지가 나오고 히든 엔딩을 포함한 네 가지 엔딩으로 갈린다. 파란 대화창과 픽셀 그래픽, 모바일용 방향 버튼이 있다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1e1229;--bg2:#2c1b3b;--ink:#f4ecff;--mute:#bba8d4;--acc:#ff6b81;--win1:#3a4fc4;--win2:#1c2470;--hp:#ff5d73;--mp:#4fc3ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,.ui{font-family:"Do Hyeon","Gowun Dodum",sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:900px;margin:0 auto;padding:22px 16px 10px;display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05}
+header p{margin:4px 0 0;color:var(--mute)}
+#snd,#rs{background:var(--bg2);border:2px solid #4a3463;border-radius:10px;padding:8px 14px;min-height:44px}
+.hb{display:flex;gap:8px}
+</style>
+<header>
+  <div>
+    <h1>용사의 하루</h1>
+  </div>
+  <div class="hb"><button id="rs" class="ui">처음부터</button><button id="snd" class="ui">소리 켜짐</button></div>
+</header>
+
+<style>
+#console{max-width:900px;margin:0 auto;padding:0 16px}
+#frame{position:relative;background:#0c0712;border:6px solid #47305e;border-radius:18px;box-shadow:0 0 0 3px #120a1a,0 20px 60px #0008;overflow:hidden;aspect-ratio:4/3;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{width:100%;height:100%;display:block;image-rendering:pixelated}
+.win{background:linear-gradient(180deg,var(--win1),var(--win2));border:3px solid #e8ecff;border-radius:8px;box-shadow:0 0 0 2px #0b0f3a,inset 0 0 0 2px #0b0f3a}
+#hud{position:absolute;left:8px;top:8px;padding:4px 10px;font-size:clamp(13px,2.2vw,17px)}
+#loc{position:absolute;right:8px;top:8px;padding:4px 10px;font-size:clamp(13px,2.2vw,17px)}
+#dlg{position:absolute;left:3%;right:3%;bottom:3%;min-height:28%;padding:12px 16px 14px;font-size:clamp(15px,2.8vw,22px);line-height:1.45;display:none}
+#chs{position:absolute;right:3%;bottom:calc(3% + 30% + 8px);padding:6px;display:none;gap:2px;z-index:2}
+#chs button{background:none;border:0;border-radius:6px;text-align:left;padding:6px 12px 6px 26px;font-size:clamp(15px,2.8vw,21px);position:relative;min-height:40px}
+#chs button.on{background:#ffffff22}
+#chs button.on::before{content:"▶";position:absolute;left:8px;color:#ffe066;font-size:.75em;top:50%;transform:translateY(-50%)}
+#dlg b{display:block;color:#ffe066;font-weight:400;margin-bottom:2px}
+#dlg i{position:absolute;right:12px;bottom:6px;font-style:normal;animation:bl .8s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+</style>
+<div id="console">
+<div id="frame">
+  <canvas id="cv" width="320" height="240"></canvas>
+  <div id="hud" class="win ui"></div>
+  <div id="loc" class="win ui"></div>
+  <div id="chs" class="win ui"></div>
+  <div id="dlg" class="win ui"><b id="dn"></b><span id="dt"></span><i>▼</i></div>
+
+<style>
+#bt{position:absolute;inset:0;display:none;background:radial-gradient(ellipse at 50% 40%,#3a2350,#0c0712 75%)}
+#bt.cave{background:radial-gradient(ellipse at 50% 35%,#5a1830,#0c0712 75%)}
+#ecv{position:absolute;left:50%;top:12%;width:40%;transform:translateX(-50%);image-rendering:pixelated;aspect-ratio:128/96}
+#ecv.hit{animation:sh .35s}
+@keyframes sh{20%{transform:translateX(calc(-50% - 10px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(-50%);filter:brightness(3)}}
+#ebar{position:absolute;left:50%;transform:translateX(-50%);top:2%;width:min(70%,420px);padding:4px 10px;font-size:clamp(13px,2.4vw,18px)}
+.bar{height:9px;background:#0b0f3a;border-radius:5px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--hp);transition:width .35s}
+#bmsg{position:absolute;left:3%;right:3%;bottom:calc(3% + 34%);padding:8px 14px;font-size:clamp(14px,2.6vw,20px);min-height:12%}
+#bmsg.tap::after{content:"▼";position:absolute;right:10px;bottom:4px;font-size:.7em;animation:bl .8s steps(2) infinite}
+#bbot{position:absolute;left:3%;right:3%;bottom:3%;height:32%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
+#cmd{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:center}
+#cmd button{background:none;border:0;border-radius:6px;text-align:left;padding:4px 8px 4px 22px;font-size:clamp(14px,2.6vw,20px);position:relative;min-height:32px}
+#cmd button.on{background:#ffffff22}
+#cmd button.on::before{content:"▶";position:absolute;left:6px;color:#ffe066;font-size:.75em;top:50%;transform:translateY(-50%)}
+#cmd button:disabled{opacity:.4}
+#pst{padding:8px 12px;font-size:clamp(13px,2.4vw,18px);display:grid;align-content:center;gap:2px}
+#pst .mp i{background:var(--mp)}
+.pop{position:absolute;font:28px "Do Hyeon";color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000;pointer-events:none;animation:pp 1s forwards}
+.pop.heal{color:#7dffa6}.pop.me{color:#ff8a98}
+@keyframes pp{0%{transform:translateY(0) scale(.6);opacity:0}15%{transform:translateY(-14px) scale(1.2);opacity:1}100%{transform:translateY(-40px);opacity:0}}
+#flash{position:absolute;inset:0;pointer-events:none;background:#ff2244;opacity:0}
+#flash.go{animation:fl .4s}
+@keyframes fl{30%{opacity:.45}}
+</style>
+  <div id="bt">
+    <canvas id="ecv" width="128" height="96"></canvas>
+    <div id="ebar" class="win ui"><span id="en"></span><div class="bar"><i id="ehp"></i></div></div>
+    <div id="bmsg" class="win ui"></div>
+    <div id="bbot">
+      <div id="cmd" class="win ui"></div>
+      <div id="pst" class="win ui"></div>
+    </div>
+  </div>
+  <div id="flash"></div>
+
+<style>
+#scr{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,#4a2a66cc,#0c0712f2 70%)}
+#cf{position:absolute;inset:0;display:none;place-items:center;background:#0c0712b0;z-index:5;padding:16px}
+#cf>div{padding:18px 22px;text-align:center;font-size:clamp(17px,3vw,22px)}
+#cf p{margin:0 0 6px}#cf .s{font-size:.7em;color:#cfd6ff;margin-bottom:14px}
+#cf button{border:0;border-radius:10px;padding:10px 18px;margin:0 5px;min-height:44px;font:inherit;background:#ffffff22}
+#cf #cfy{background:var(--acc);color:#2a0d16}
+#scr h2{font:clamp(34px,8vw,64px)/1.05 "Do Hyeon";margin:0 0 8px;color:#fff;text-shadow:0 4px 0 #3a1550}
+#scr p{white-space:pre-line;margin:0 0 18px;color:var(--mute);font-size:clamp(14px,2.6vw,18px)}
+#scr button{background:var(--acc);color:#2a0d16;border:0;border-radius:12px;padding:12px 28px;font:22px "Do Hyeon";min-height:48px;box-shadow:0 4px 0 #a8344a}
+</style>
+  <div id="cf"><div class="win ui"><p>정말 처음부터 다시 할까?</p><p class="s">지금까지의 진행은 사라져. (발견한 엔딩 기록은 남아)</p><div><button id="cfy">처음부터</button><button id="cfn">계속하기</button></div></div></div>
+  <div id="scr"><div><h2>용사의 하루</h2><p>용사여, 마을을 지켜다오.</p><button id="go">모험 시작</button></div></div>
+</div>
+
+<style>
+#pad{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;gap:12px}
+#dp{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:4px}
+#dp button,#ab button{background:var(--bg2);border:2px solid #4a3463;border-radius:12px;font-size:20px;touch-action:none}
+#dp button:active,#ab button:active,#dp button.p{background:#4a3463}
+#ab{display:flex;gap:12px}
+#ab button{width:72px;height:72px;border-radius:50%;font-family:"Do Hyeon";font-size:22px}
+#ab #bA{background:var(--acc);color:#2a0d16;border-color:#a8344a}
+#help{color:var(--mute);font-size:15px;margin:0 0 30px;text-align:center}
+#help kbd{background:var(--bg2);border:1px solid #4a3463;border-radius:5px;padding:1px 6px;font-family:inherit;color:var(--ink)}
+@media(min-width:900px) and (hover:hover){#pad{display:none}}
+</style>
+<div id="pad">
+  <div id="dp">
+    <span></span><button data-d="up" aria-label="위">▲</button><span></span>
+    <button data-d="left" aria-label="왼쪽">◀</button><span></span><button data-d="right" aria-label="오른쪽">▶</button>
+    <span></span><button data-d="down" aria-label="아래">▼</button><span></span>
+  </div>
+  <div id="ab"><button id="bB">취소</button><button id="bA">확인</button></div>
+</div>
+<p id="help">이동 <kbd>방향키</kbd>/<kbd>WASD</kbd> · 확인·대화 <kbd>Z</kbd>/<kbd>스페이스</kbd>/<kbd>엔터</kbd> · 취소 <kbd>X</kbd>/<kbd>Esc</kbd></p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;
+const ecv=$('ecv'),ex=ecv.getContext('2d');ex.imageSmoothingEnabled=false;
+const T=16,W=20,H=15;
+
+/* ---------- sound ---------- */
+let ac=null,sndOn=true;
+function sfx(f,d=.08,type='square',slide=0,vol=.06){
+  if(!sndOn)return;try{
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);}catch(e){}
+}
+const S={blip:()=>sfx(880,.04),ok:()=>sfx(660,.06),hit:()=>sfx(180,.15,'sawtooth',-120,.08),
+ hurt:()=>sfx(120,.25,'square',-80,.08),heal:()=>{sfx(520,.08,'triangle');setTimeout(()=>sfx(780,.12,'triangle'),80)},
+ lv:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>sfx(f,.12,'triangle',0,.07),i*90)),
+ boom:()=>sfx(90,.5,'sawtooth',-60,.1),chest:()=>[392,523,659].forEach((f,i)=>setTimeout(()=>sfx(f,.09),i*70))};
+$('snd').onclick=()=>{sndOn=!sndOn;$('snd').textContent=sndOn?'소리 켜짐':'소리 꺼짐';if(musMaster)musMaster.gain.value=sndOn?1:0};
+/* ---------- music (4 songs) ---------- */
+const SONGS={
+ town:{bpm:100,mw:'square',mv:.03,bw:'triangle',bv:.07,
+  mel:'C5:2 E5:2 G5:2 E5:2 F5:2 A5:2 G5:4 E5:2 G5:2 C6:2 B5:2 A5:2 G5:2 E5:4 F5:2 E5:2 D5:2 E5:2 F5:2 G5:2 A5:4 G5:2 E5:2 D5:2 B4:2 C5:6 R:2',
+  bass:'C3:2 G3:2 C3:2 G3:2 F2:2 C3:2 F2:2 C3:2 C3:2 G3:2 C3:2 G3:2 A2:2 E3:2 A2:2 E3:2 D3:2 A3:2 D3:2 A3:2 F2:2 C3:2 F2:2 C3:2 G2:2 D3:2 G2:2 D3:2 C3:2 G3:2 C3:4'},
+ field:{bpm:112,mw:'square',mv:.026,bw:'triangle',bv:.07,
+  mel:'A4:2 C5:2 E5:2 A5:2 G5:3 E5:1 D5:4 C5:2 D5:2 E5:2 C5:2 B4:6 R:2 A4:2 C5:2 E5:2 A5:2 B5:3 A5:1 G5:4 F5:2 E5:2 D5:2 B4:2 A4:6 R:2',
+  bass:'A2:2 A3:2 A2:2 A3:2 G2:2 G3:2 G2:2 G3:2 F2:2 F3:2 F2:2 F3:2 E2:2 E3:2 E2:2 E3:2 A2:2 A3:2 A2:2 A3:2 G2:2 G3:2 G2:2 G3:2 F2:2 F3:2 F2:2 F3:2 E2:2 E3:2 A2:4'},
+ battle:{bpm:150,mw:'square',mv:.03,bw:'triangle',bv:.08,drum:'k.s.k.s.',
+  mel:'E5:1 E5:1 G5:1 E5:1 B5:2 A5:2 G5:1 F#5:1 E5:1 D5:1 E5:4 E5:1 E5:1 G5:1 E5:1 C6:2 B5:2 A5:1 G5:1 F#5:1 G5:1 A5:4 B5:2 A5:2 G5:2 F#5:2 G5:2 F#5:2 E5:2 D5:2 C5:2 D5:2 E5:2 F#5:2 G5:2 F#5:2 B4:4',
+  bass:'E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 B1:1 B2:1 B1:1 B2:1 B1:1 B2:1 B1:1 B2:1'},
+ theme:{bpm:76,mw:'triangle',mv:.11,bw:'sine',bv:.07,
+  mel:'D5:2 F5:2 A5:3 G5:1 F5:2 E5:2 D5:4 C5:2 D5:2 E5:2 F5:2 E5:6 R:2 D5:2 F5:2 A5:3 C6:1 Bb5:2 A5:2 G5:4 F5:2 E5:2 C#5:2 E5:2 D5:6 R:2',
+  bass:'D3:2 A3:2 F3:2 A3:2 Bb2:2 F3:2 D3:2 F3:2 C3:2 G3:2 E3:2 G3:2 A2:2 E3:2 C#3:2 E3:2 D3:2 A3:2 F3:2 A3:2 G2:2 D3:2 Bb2:2 D3:2 A2:2 E3:2 C#3:2 E3:2 D3:2 A3:2 D4:4'}
+};
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function hz(n,bright){
+  let m=/^([A-G])(#|b)?(\d)$/.exec(n);if(!m)return 0;let [,l,acc,o]=m;
+  if(bright){if(l==='F'&&!acc)acc='#';else if(l==='C'&&!acc)acc='#';else if(l==='B'&&acc==='b')acc=''}
+  const midi=12*(+o+1)+SEMI[l]+(acc==='#'?1:acc==='b'?-1:0);return 440*2**((midi-69)/12);
+}
+const parse=str=>str.trim().split(/\s+/).map(t=>{const[n,l]=t.split(':');return[n,+l||1]});
+let mus=null,musMaster=null,noiseBuf=null;
+function getAC(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}return ac}
+function playSong(name,o={}){
+  const a=getAC();if(!a)return;
+  if(mus&&mus.name===name&&!!mus.bright===!!o.bright){if(o.tempo)mus.tempo=o.tempo;return}
+  if(!musMaster){musMaster=a.createGain();musMaster.gain.value=sndOn?1:0;musMaster.connect(a.destination);
+    noiseBuf=a.createBuffer(1,a.sampleRate*.2,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  stopMusic();
+  const S0=SONGS[name],g=a.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(1,a.currentTime+.4);g.connect(musMaster);
+  const t0=a.currentTime+.08,tr=[{n:parse(S0.mel),w:S0.mw,v:S0.mv},{n:parse(S0.bass),w:S0.bw,v:S0.bv}];
+  if(S0.drum)tr.push({n:S0.drum.split('').map(c=>[c,1]),drum:1});
+  tr.forEach(t=>{t.i=0;t.t=t0});
+  mus={name,bright:!!o.bright,tempo:o.tempo||1,g,tr,S:S0};
+}
+function stopMusic(){if(!mus)return;const g=mus.g,a=ac;try{g.gain.cancelScheduledValues(a.currentTime);g.gain.setValueAtTime(g.gain.value,a.currentTime);g.gain.linearRampToValueAtTime(0,a.currentTime+.3);setTimeout(()=>g.disconnect(),600)}catch(e){}mus=null}
+function note(m,w,f,t,d,v){
+  const o=ac.createOscillator(),g=ac.createGain();o.type=w;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.setValueAtTime(v,t+d*.6);g.gain.linearRampToValueAtTime(0,t+d*.95);
+  o.connect(g).connect(m.g);o.start(t);o.stop(t+d);
+}
+function drum(m,c,t){
+  if(c==='k'){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(m.g);o.start(t);o.stop(t+.15)}
+  if(c==='s'){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=noiseBuf;f.type='highpass';f.frequency.value=1500;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.1);n.connect(f).connect(g).connect(m.g);n.start(t);n.stop(t+.12)}
+}
+setInterval(()=>{
+  const m=mus;if(!m||!ac)return;const step=60/m.S.bpm/2/m.tempo;
+  for(const t of m.tr){
+    if(t.t<ac.currentTime-.5)t.t=ac.currentTime+.05;
+    while(t.t<ac.currentTime+.2){
+      const [n,l]=t.n[t.i],d=l*step;
+      if(t.drum)drum(m,n,t.t);else if(n!=='R')note(m,t.w,hz(n,m.bright),t.t,d,t.v);
+      t.t+=d;t.i=(t.i+1)%t.n.length;
+    }
+  }
+},40);
+document.addEventListener('visibilitychange',()=>{if(!ac)return;try{document.hidden?ac.suspend():ac.resume()}catch(e){}});
+function mapBgm(){
+  if(G.friend&&(G.m===0||G.m>=3))return playSong('theme',{bright:true});
+  playSong(G.m===1||G.m===2?'field':'town');
+}
+
+
+/* ---------- pixel sprites ---------- */
+const HERO=["................",".....kkkkkk.....","....khhhhhhk....","...khhhhhhhhk...","...khsssssshk...","...ksessssesk...","...kssssssssk...","....kssssssk....","...kbbbwwbbbk...","..kbbbbwwbbbbk..","..ksbbbbbbbbsk..","..kskyyyyyyksk..","...kbbbbbbbbk...","...kbbbkkbbbk...","...kgggk.kgggk..","...kkkkk.kkkkk.."];
+const SLIME=["................","................","................","................","................","................","......kkkk......","....kkggggkk....","...kggwwgggggk..","..kggwggggggggk.","..kgggkgggkgggk.","..kgggkgggkgggk.",".kggggggggggggk.",".kgddggggggddgk.","..kkkkkkkkkkkk..","................"];
+function spr(c,art,pal,x,y,s=1,up=false){
+  for(let r=0;r<art.length;r++)for(let q=0;q<art[r].length;q++){
+    let ch=art[r][q];if(ch==='.')continue;
+    if(up&&r>=4&&r<=7&&(ch==='s'||ch==='e'))ch='h';
+    c.fillStyle=pal[ch]||'#f0f';c.fillRect(x+q*s,y+r*s,s,s);}
+}
+const PH={k:'#1a1020',h:'#7a3e1d',s:'#f2c38b',e:'#1a1020',b:'#2f6fd6',w:'#e8ecff',y:'#e0b040',g:'#5a3a22'};
+const PELDER={...PH,h:'#e9e4ee',b:'#7c4bb8',y:'#c79a2b'};
+const PGIRL={...PH,h:'#d9496a',b:'#3fa06a',y:'#f1e6c8'};
+const PKNIGHT={...PH,h:'#9aa3b5',b:'#8a8f9c',y:'#c43c3c',s:'#e5b386'};
+const BAT=["................","................","................","k..............k","kk....k..k....kk","kgk..kgkkgk..kgk","kggkkggggggkkggk","kgggggwggwgggggk","kggggggddggggggk",".kgggk.gg.kgggk.","..kgk..kk..kgk..","...k........k...","................","................","................","................"];
+const SHROOM=["................","................",".....kkkkkk.....","...kkrrrrrrkk...","..krrwwrrrrwrk..",".krrrwwrrrrrrrk.",".krrrrrrrwwrrrk.",".kkkkkkkkkkkkkk.","....kssssssk....","....kskssksk....","....kssddssk....","....kssssssk....","...kssssssssk...","...kkkkkkkkkk...","................","................"];
+const GHOST=["................",".....kkkkkk.....","....kwwwwwwk....","...kwwwwwwwwk...","..kwwkkwwkkwwk..","..kwwkkwwkkwwk..","..kwwwwwwwwwwk..","..kwwwwkkwwwwk..","..kwwwwkkwwwwk..","..kwwwwwwwwwwk..",".kwwwwwwwwwwwwk.",".kwwwwwwwwwwwwk.",".kwwkwwwkwwwkwk.",".kk.kkk.kkk.kk..","................","................"];
+const PKAI={...PH,h:'#1d1a2a',b:'#c43c3c',y:'#3a3a3a',s:'#e9b88a'};
+const PRIA={...PH,h:'#a8582a',b:'#f08aa8',y:'#fff4c8'};
+const SL={green:{k:'#14301a',g:'#5bd36a',w:'#d8ffd9',d:'#2f9a46'},blue:{k:'#101a3a',g:'#5aa8ff',w:'#e0f0ff',d:'#2f63c8'},red:{k:'#3a1010',g:'#ff6a5a',w:'#ffe0da',d:'#c03a30'},bat:{k:'#1a1020',g:'#6a4a8a',w:'#ffdf4a',d:'#f0f0f0'},shroom:{k:'#2a1010',r:'#d83a4a',w:'#fff6ee',s:'#f2e2c4',d:'#8a3a3a'},ghost:{k:'#2a2a4a',w:'#dfe8ff'}};
+
+/* demon queen drawn from blocks, 24x20 units */
+function boss(c,x,y,s,t,rage,charge,calm){
+  const R=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a*s,y+b*s,w*s,h*s)};
+  const sw=Math.round(Math.sin(t/260)),skin='#f6dcd6',hair='#2a1838',hair2='#3d2552';
+  const cape=rage?'#8a1a3a':'#5a1a3a',dress='#2b1640',dress2='#3a1f52';
+  if(rage&&!calm)for(let i=0;i<6;i++){const a=t/300+i;R(12+Math.round(Math.cos(a)*11),9+Math.round(Math.sin(a)*9),1,1,'#ff3a6a')}
+  R(4,9,3,10+sw,cape);R(17,9,3,10-sw,cape);R(3,18+sw,2,1,cape);R(19,18-sw,2,1,cape);
+  R(6,1,12,15,hair);R(5,8,2,8,hair);R(17,8,2,8,hair);R(7,15,2,2,hair2);R(15,15,2,2,hair2);
+  if(!calm){R(19,-2,1,21,'#3a2630');R(19,5,1,1,'#7a3aa0');R(19,12,1,1,'#7a3aa0');
+    const b=charge?(Math.sin(t/70)>0?'#ff7aff':'#c46bff'):'#c9cede',e=charge?'#fff':'#f4f6ff',d=charge?'#9a2aff':'#8a8fa8';
+    R(18,-2,4,1,d);R(20,-1,5,1,b);R(21,-1,4,1,e);R(22,0,4,1,b);R(24,1,2,1,b);R(25,2,1,1,d);R(26,3,1,1,d);
+    if(charge){R(20,-3,6,1,'#ff7aff66');R(21,1,3,1,'#ff7aff66');R(26,1,1,1,'#ff7aff66')}}
+  R(8,10,8,2,dress2);R(11,10,2,1,'#e0284a');R(9,12,6,3,dress);R(7,15,10,2,dress2);R(6,17,12,3,dress2);R(6,19,12,1,'#7a3aa0');R(9,12,1,3,'#4a2a66');
+  R(7,11,1,4,skin);R(16,11,1,4,skin);
+  R(11,9,2,1,skin);R(8,2,8,7,skin);R(8,2,8,2,hair);R(8,4,1,3,hair);R(15,4,1,3,hair);R(10,4,1,1,hair);R(13,4,1,1,hair);
+  const eye=calm?'#b04a7a':rage?'#ff2d4a':'#c0283f';R(9,5,2,1,eye);R(13,5,2,1,eye);R(9,5,1,1,'#140a20');R(14,5,1,1,'#140a20');
+  R(9,6,1,1,'#f2b8c0');R(14,6,1,1,'#f2b8c0');R(11,7,2,1,calm?'#d0587a':'#9a2a4a');
+  R(7,0,1,3,'#e6dcc8');R(6,-1,1,2,'#e6dcc8');R(16,0,1,3,'#e6dcc8');R(17,-1,1,2,'#e6dcc8');
+}
+
+/* ---------- maps ---------- */
+const MAPS=[
+ {name:'평화로운 마을',tiles:[
+ "TTTTTTTTTTTTTTTTTTTT",
+ "T..................T",
+ "T..HHH.......HHH...T",
+ "T..HHH.......HHH...T",
+ "T..HdH.......HdH...T",
+ "T....=.........=...T",
+ "T....===========...T",
+ "T.........=........T",
+ "T..~~~....=....C...T",
+ "T..~~~....=........T",
+ "T.........=........T",
+ "T..***....=....***.T",
+ "T.........=........T",
+ "T.........=........T",
+ "TTTTTTTTTT>TTTTTTTTT"]},
+ {name:'속삭이는 숲',tiles:[
+ "TTTTTTTTTT<TTTTTTTTT",
+ "T,,,,.....=....,,,,T",
+ "T,,,,,....=...,,,,,T",
+ "T,,TT,....=...,,TT,T",
+ "T,,TT,....=...,,TT,T",
+ "T,,,,,....=...,,,,,T",
+ "T,,,,,,...=...,,,,,T",
+ "TTTT,,,...=...,,TTTT",
+ "T,,,,,....=....,,C,T",
+ "T,,TT,....=....,,,,T",
+ "T,,TT,,...=...,,,,,T",
+ "T,,,,,,...=...,,,,,T",
+ "TTTTTT....=...TTTTTT",
+ "T.........=........T",
+ "TTTTTTTTTT>TTTTTTTTT"]},
+ {name:'마왕의 동굴',tiles:[
+ "##########<#########",
+ "#ffffffffffffffffff#",
+ "#ffSfffffffffffffff#",
+ "#ffffff##ff##ffffff#",
+ "#fffff##ffff##fffff#",
+ "#ffffffffffffffffff#",
+ "#fLLfffffffffffLLff#",
+ "#fLLfffffffffffLLff#",
+ "#ffffffffffffffffff#",
+ "#fff##ffffffff##fff#",
+ "#ffffffffffffffffff#",
+ "#ffffffffffffffffff#",
+ "#ffffffffffffffffff#",
+ "#ffffffffffffffffff#",
+ "####################"]},
+ {name:'카일의 집',indoor:1,tiles:[
+ "                    ",
+ "                    ",
+ "                    ",
+ "    WWWWWWWWWWWW    ",
+ "    WbwwwwwwwwkW    ",
+ "    WbwwwwwwwwwW    ",
+ "    WwwwwwwwgwwW    ",
+ "    WwwwttwwwwwW    ",
+ "    WwwwwwwwwwwW    ",
+ "    WwwwwwwwwwwW    ",
+ "    WWWWWxWWWWWW    ",
+ "                    ",
+ "                    ",
+ "                    ",
+ "                    "]},
+ {name:'우리 집',indoor:1,tiles:[
+ "                    ",
+ "                    ",
+ "                    ",
+ "    WWWWWWWWWWWW    ",
+ "    WpwwwwwwwwkW    ",
+ "    WbwwwwwwwwwW    ",
+ "    WwwowcwwwwwW    ",
+ "    WwwwwwwttwwW    ",
+ "    WwwwwwwwwwwW    ",
+ "    WwwwwwwwwwwW    ",
+ "    WWWWWxWWWWWW    ",
+ "                    ",
+ "                    ",
+ "                    ",
+ "                    "]}
+];
+const SOLID=new Set(['T','H','d','~','#','L','W',' ','b','t','k','p','g','o','c']);
+const NPCS=[
+ {m:0,x:9,y:7,pal:PELDER,name:'촌장',lines:()=>G.back?(G.hh.e=1,['오오, 용사여! 무사히 돌아왔구나!','살아서 돌아온 것만으로도 다행일세.']):G.friend?(G.greet.e=1,['요, 용사여...! 그 옆에 있는 건... 마, 마왕이 아닌가?!','......','자네가 그렇게까지 믿는다면... 이 늙은이도 한번 지켜보겠네.']):G.hero?(G.hh.e=1,['오오, 용사여! 정말 마왕을 쓰러뜨렸구나!','자네는 이 마을의 영웅일세!']):G.bossDown?['정말 해냈구나! 마을의 영웅이야!']:G.talkedElder?['숲을 지나 남쪽 동굴로 가거라.','상자에 쓸 만한 것이 있을지도 몰라.']:['오, 용사여. 기다리고 있었다네.','남쪽 동굴에 마왕이 나타나 마을을 위협하고 있어.','숲의 마물들과 싸워 단련한 뒤에 가게나.','이 포션 한 병을 가져가게. 귀한 것이니 아껴 쓰고.']},
+ {m:0,x:5,y:10,pal:PGIRL,name:'미나',lines:()=>G.back?(G.hh.m=1,['용사님! 무사히 오셔서 다행이에요!']):G.friend?(G.greet.m=1,['꺄악! 마, 마왕이다...!','......','...근데 생각보다 무섭게 안 생겼네요?']):G.hero?(G.hh.m=1,['영웅님이다! 용사님, 아니 영웅님 최고예요!']):['풀숲에 들어가면 마물이 튀어나와요!','조심하세요, 용사님!']},
+ {m:3,x:11,y:6,pal:PKAI,name:'카일',when:()=>!G.hero&&!G.back,lines:()=>G.friend?['...야, 너 옆에 그거 마왕 아니냐?','......하, 역시 너답다.']:G.skSmash?['강타는 MP를 4 써.','방어하면 MP가 조금 차니까, 잘 생각해서 써라.']:['...뭐야, 너냐. 어떻게 들어왔어?','너 같은 게 용사라니, 참나.','이 나라는 용사 후보가 얼마나 적으면 네가 되냐?','......','뭐, 소꿉친구가 맞고 다니면 안 되니까 스킬 하나 알려줄게.','잘 봐. 힘을 한 점에 모아서, 내려치는 거야.']},
+ {m:4,x:8,y:6,pal:PRIA,name:'리아',when:()=>!G.hero&&!G.back,lines:()=>G.friend?['오빠! 친구 데려왔네? ...어? 뿔이...?','......뭐, 오빠 친구면 내 친구야!']:G.skTalk?['몬스터랑은 말이 안 통하겠지만...','말이 통하는 상대도 있을지 몰라!']:['용사 오빠다! 오늘은 어땠어?','오빠, 용사 됐다고 검만 막 휘두르고 다니는 건 아니지?','가끔은 대화도 필요하다고!']},
+ {m:0,x:12,y:9,pal:PKAI,name:'카일',when:()=>G.hero||G.back,lines:()=>(G.hh.k=1,G.back?['...뭐야, 멀쩡하네.','역시 네가 해치울 리가 없지.']:['...야, 진짜 해냈냐?','......인정한다. 넌 영웅이야. 조금은.'])},
+ {m:0,x:7,y:9,pal:PRIA,name:'리아',when:()=>G.hero||G.back,lines:()=>(G.hh.r=1,G.back?['오빠...!','무사해서 다행이야, 오빠.']:['......'])},
+ {m:1,x:11,y:12,pal:PKNIGHT,name:'다친 기사',lines:()=>G.back?['살아 돌아왔군. 그거면 됐네.']:G.hero?['자네가 마왕을...! 과연, 진정한 영웅이로군.']:G.friend?['자, 자네... 마왕을 데리고 다니는 건가?!','...허, 세상 오래 살고 볼 일이군.']:['크윽... 마왕에게 당했다.','그녀가 낫에 마력을 모으면, 다음 턴에 엄청난 일격이 날아온다.','그때는 반드시 [방어]하게. 그게 살아남는 길이야.','동굴 입구의 샘물은 몸을 회복시켜 줄 걸세.']}
+];
+
+/* ---------- state ---------- */
+const G={};
+function reset(){
+  Object.assign(G,{m:0,x:10,y:12,dir:'up',px:10*T,py:12*T,moving:false,lv:1,exp:0,hp:30,mhp:30,mp:10,mmp:10,atk:6,def:3,
+    potion:0,cookie:0,sword:false,key:false,door:null,flav:{},hero:false,back:null,hh:{},skSmash:false,skTalk:false,poison:0,opened:{},talkedElder:false,bossDown:false,friend:false,greet:{},epi:false,seenCave:false,fx:10,fy:12,fpx:160,fpy:192,check:{m:0,x:10,y:12},turns:0,wins:0,mode:'title'});
+}
+reset();
+const MAXLV=5;
+const atk=()=>G.atk+(G.sword?5:0);
+
+/* ---------- input ---------- */
+const held=new Set();let press=null;
+const KEYS={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(KEYS[e.code]){held.add(KEYS[e.code]);e.preventDefault();act(KEYS[e.code]);}
+  else if(['KeyZ','Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)act('A')}
+  else if(['KeyX','Escape','Backspace'].includes(e.code)){e.preventDefault();act('B')}
+});
+addEventListener('keyup',e=>{if(KEYS[e.code])held.delete(KEYS[e.code])});
+document.querySelectorAll('#dp button').forEach(b=>{
+  const d=b.dataset.d;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(d);b.classList.add('p');act(d)});
+  ['pointerup','pointerleave','pointercancel'].forEach(v=>b.addEventListener(v,()=>{held.delete(d);b.classList.remove('p')}));
+});
+$('bA').addEventListener('pointerdown',e=>{e.preventDefault();act('A')});
+$('bB').addEventListener('pointerdown',e=>{e.preventDefault();act('B')});
+$('dlg').addEventListener('click',()=>act('A'));
+$('bmsg').addEventListener('click',()=>act('A'));
+$('frame').addEventListener('click',e=>{if(G.mode==='map'&&e.target===cv)act('A')});
+
+let waiter=null;
+function act(k){
+  if(waiter&&(k==='A'||k==='B')){const w=waiter;waiter=null;w();return}
+  if(G.mode==='map'&&D[k]&&!G.moving)tryMove(k);
+  if(G.mode==='map'&&k==='A')interact();
+  else if(G.mode==='menu')menuKey(k);
+}
+const wait=(ms)=>new Promise(r=>{waiter=r;if(ms)setTimeout(()=>{if(waiter===r){waiter=null;r()}},ms)});
+
+/* ---------- dialogue ---------- */
+async function talk(name,lines){
+  const prev=G.mode;G.mode='dialog';$('dlg').style.display='block';$('dn').textContent=name||'';
+  for(const ln of lines){
+    let done=false;$('dt').textContent='';
+    const skip=new Promise(r=>{waiter=()=>{done=true;r()}});
+    const g0=gen;
+    for(let i=1;i<=ln.length&&!done;i++){if(g0!==gen)return new Promise(()=>{});$('dt').textContent=ln.slice(0,i);if(i%2)S.blip();await Promise.race([new Promise(r=>setTimeout(r,28)),skip])}
+    if(g0!==gen)return new Promise(()=>{});
+    $('dt').textContent=ln;waiter=null;await wait();S.ok();if(g0!==gen)return new Promise(()=>{});
+  }
+  $('dlg').style.display='none';G.mode=prev==='dialog'?'map':prev;
+}
+
+/* ---------- map logic ---------- */
+const tile=(m,x,y)=>(MAPS[m].tiles[y]||'')[x]||'#';
+const vis=n=>n.m===G.m&&(!n.when||n.when());
+const npcAt=(m,x,y)=>NPCS.find(n=>vis(n)&&n.x===x&&n.y===y);
+function blocked(x,y){
+  const t=tile(G.m,x,y);if(SOLID.has(t))return true;
+  if(t==='C')return true;if(npcAt(G.m,x,y))return true;
+  if(G.m===2&&!G.bossDown&&y>=11&&y<=12&&x>=9&&x<=10)return true;
+  return false;
+}
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function tryMove(d){
+  G.dir=d;const [dx,dy]=D[d],nx=G.x+dx,ny=G.y+dy;
+  if(ny<0||ny>=H){return}
+  if(blocked(nx,ny))return;
+  G.fx=G.x;G.fy=G.y;G.x=nx;G.y=ny;G.moving=true;
+}
+async function arrive(){
+  const t=tile(G.m,G.x,G.y);
+  if(t==='x'){await warp(0,G.m===3?4:14,5,'down');return}
+  if(G.m===1&&G.x===18&&G.y===11&&!G.key){G.key=true;S.chest();await talk('',['풀숲 사이에서 무언가 반짝인다...','낡은 열쇠를 찾았다!','(금방이라도 부러질 듯한 열쇠다. 문 하나만 열 수 있을 것 같다.)']);return}
+  if(G.m===0&&G.y===5&&(G.x===4||G.x===14)){const w=G.x===4?'kai':'ria';if(G.door!==w&&(!G.flav[w]||(G.key&&!G.door))){await doorEvent(w);return}}
+  if(t==='>'){await warp(G.m+1,10,1,'down');return}
+  if(t==='<'){await warp(G.m-1,10,13,'up');return}
+  if(G.m===2&&!G.bossDown&&G.y===10&&G.x>=8&&G.x<=11){await bossEvent();return}
+  if(t===','&&Math.random()<.13){await encounter()}
+  else if(t==='f'&&!G.bossDown&&Math.random()<.06){await encounter(true)}
+}
+async function warp(m,x,y,dir){
+  G.mode='fade';await fade(1);G.m=m;G.x=x;G.y=y;G.px=x*T;G.py=y*T;G.dir=dir;G.fm=m;G.fx=x;G.fy=y;G.fpx=x*T;G.fpy=y*T;updHud();mapBgm();await fade(0);G.mode='map';
+  if(m===2&&!G.seenCave){G.seenCave=true;await talk('',['차가운 바람이 분다...','동굴 깊은 곳에서 누군가 쓸쓸하게 흥얼거리는 소리가 들린다.'])}
+}
+let fadeA=0;
+let gen=0;
+function fade(to){const g=gen;return new Promise(r=>{const st=fadeA,t0=performance.now();(function f(){if(g!==gen)return;const k=Math.min(1,(performance.now()-t0)/260);fadeA=st+(to-st)*k;k<1?requestAnimationFrame(f):r()})()})}
+
+async function doorEvent(w){
+  const kai=w==='kai',room=kai?3:4;
+  if(G.door===w){await warp(room,9,9,'up');return}
+  G.flav[w]=1;
+  await talk('',[kai?'안에서 과격한 소리가 난다. 훈련 중인 것 같다.':'가까이 가니 달달한 버터 향이 난다. 마음이 포근해진다.']);
+  const info=kai?'여긴 내 친구 카일의 집이야. 지금 훈련 중인 것 같은데.':'여긴 내 집이긴 한데, 지금은 여동생만 있어. 아마 베이킹하고 있는 것 같은데.';
+  if(G.door){await talk('용사',[info]);await talk('',['문이 잠겨 있다.','열쇠는 이미 다른 문에서 부러져 버렸다...']);return}
+  if(!G.key){await talk('용사',[info]);await talk('',['...그런데 문이 잠겨 있다. 열쇠가 필요할 것 같다.']);return}
+  const c=await mapAsk('용사',info+' 여길 들어갈까?',[['들어간다','in'],['안 들어간다','no']]);
+  if(c!=='in')return;
+  G.door=w;S.chest();
+  await talk('',['낡은 열쇠로 문을 열었다!','딸깍— 열쇠가 자물쇠 안에서 부러졌다. 이제 다른 문은 열 수 없다.']);
+  await warp(room,9,9,'up');
+  await talk('',[kai?'퍽! 퍽! 카일이 샌드백을 두드리며 훈련하고 있다.':'리아가 앞치마를 두르고 반죽을 젓고 있다. 오븐에서는 쿠키가 구워지는 중이다.']);
+}
+function mapAsk(name,line,list){
+  return new Promise(res=>{
+    $('dlg').style.display='block';$('dn').textContent=name;$('dt').textContent=line;$('chs').style.display='grid';
+    menu={list,sel:0,sub:null,el:$('chs'),pick:()=>{const v=menu.list[menu.sel][1];S.ok();$('chs').innerHTML='';$('chs').style.display='none';$('dlg').style.display='none';menu=null;G.mode='map';res(v)}};
+    renderMenu();G.mode='menu';
+  });
+}
+async function heroReturn(k){
+  G.mode='busy';await fade(1);endBattle();G.mode='busy';
+  Object.assign(G,k?{back:k}:{hero:true});
+  Object.assign(G,{bossDown:true,m:0,x:10,y:12,px:160,py:192,dir:'up',hp:G.mhp,mp:G.mmp});
+  updHud();mapBgm();await fade(0);G.mode='map';
+  G.mode='busy';
+  await talk('',[k==='run'?'용사는 동굴을 빠져나와 마을로 돌아왔다.':k==='part'?'마왕이 사라진 동굴을 뒤로하고, 용사는 마을로 돌아왔다.':'용사는 마왕을 쓰러뜨리고 마을로 돌아왔다.','마을 사람들이 모두 모여 용사를 기다리고 있다!']);
+  for(const nm of ['촌장','미나','카일','리아']){const n=NPCS.find(x=>x.name===nm&&x.m===0&&(!x.when||x.when()));G.dir=n.x<G.x?'left':n.x>G.x?'right':'up';await new Promise(r=>setTimeout(r,250));await talk(n.name,n.lines())}
+  await new Promise(r=>setTimeout(r,400));await fade(1);
+  if(G.hero){await talk('',['그날 밤, 마을은 축제로 떠들썩했다.','모두가 용사를 영웅이라 불렀다.']);ending('normal')}
+  else if(G.back==='run'){await talk('',['그날 밤, 용사는 오랜만에 푹 잠들었다.']);ending('run')}
+  else{await talk('용사',['...마왕한테 그런 말을 한 게 맞았을까?','모두가 행복해질 수 있었던 길을, 내가 차버린 건 아닐까?','......','...지금은 생각하고 싶지 않다.','카일한테 싸우는 거나 알려달라고 해야겠다.','이미 지난 일이니까.']);ending('part')}
+}
+async function interact(){
+  const [dx,dy]=D[G.dir],fx=G.x+dx,fy=G.y+dy,t=tile(G.m,fx,fy);
+  const n=npcAt(G.m,fx,fy);
+  if(n){await talk(n.name,n.lines());if(n.name==='촌장'&&!G.talkedElder&&!G.hero&&!G.back){G.talkedElder=true;G.potion+=1;S.chest();await talk('',['포션을 1개 얻었다!'])}
+    if(n.name==='카일'&&!G.skSmash&&!G.friend&&!G.hero&&!G.back){G.skSmash=true;S.lv();await talk('',['스킬 「강타」를 배웠다!','(전투에서 [행동] → [강타]로 쓸 수 있다)'])}
+    if(n.name==='리아'&&!G.skTalk&&!G.friend&&!G.hero&&!G.back){G.skTalk=true;S.lv();await talk('',['[대화]를 할 수 있게 되었다!','(전투에서 [행동] → [대화]로 쓸 수 있다)']);await talk('리아',['아, 맞다! 이거 방금 구운 쿠키야.','배고플 때 먹어, 오빠!']);G.cookie++;S.chest();await talk('',['쿠키를 1개 얻었다! (HP를 30 회복한다)'])}updHud();if(G.friend&&G.greet.e&&G.greet.m&&!G.epi)await epilogue();
+
+    return}
+  if(t==='C'){
+    const key=G.m+','+fx+','+fy;
+    if(G.opened[key]){await talk('',['빈 상자다.']);return}
+    G.opened[key]=1;S.chest();
+    if(G.m===0){G.potion+=1;await talk('',['상자를 열었다!','포션을 1개 얻었다!'])}
+    else{G.sword=true;await talk('',['상자를 열었다!','강철검을 얻었다! 공격력이 5 올랐다.'])}
+    updHud();return}
+  if(t==='S'){G.hp=G.mhp;G.mp=G.mmp;G.check={m:2,x:3,y:3};S.heal();await talk('',['맑은 샘물을 마셨다.','HP와 MP가 모두 회복되었다!']);updHud();return}
+  if(G.m===2&&!G.bossDown&&fy>=11&&fx>=9&&fx<=10){await bossEvent();return}
+  if(t==='d'&&G.m===0){await doorEvent(fx===4?'kai':'ria');return}
+  if(t==='H'){await talk('',['튼튼한 나무집이다.'])}
+  if(t==='b'){await talk('',['푹신해 보이는 침대다.'])}
+  if(t==='k'){await talk('',['책이 빼곡히 꽂혀 있다.'])}
+  if(t==='p'){await talk('',['리아가 키우는 화분이다.'])}
+  if(t==='g'){await talk('',['카일의 샌드백이다. 하도 맞아서 너덜너덜하다.'])}
+  if(t==='o'){await talk('',['오븐 안에서 쿠키가 노릇노릇 구워지고 있다.'])}
+  if(t==='c'){await talk('',['반죽이 담긴 그릇이 놓여 있다. 달달한 냄새가 난다.'])}
+  if(t==='t'&&G.m===4){await talk('',['갓 구운 쿠키가 놓여 있다.','...하나쯤 먹어도 리아가 모르겠지?'])}
+  if(t==='*'){await talk('',['예쁜 꽃이 피어 있다.'])}
+}
+
+/* ---------- draw map ---------- */
+function drawTile(t,x,y,tick){
+  const X=x*T,Y=y*T,R=(a,b,w,h,c)=>{cx.fillStyle=c;cx.fillRect(X+a,Y+b,w,h)};
+  const cave=G.m===2,ind=MAPS[G.m].indoor;
+  if(ind){R(0,0,T,T,t===' '?'#0c0712':'#b07a48');if(t!==' '){R(0,7,T,1,'#9a6a3c');R(0,15,T,1,'#9a6a3c');R((y%2)*8,0,1,7,'#9a6a3c');R((y%2)*8+4,8,1,7,'#9a6a3c')}}
+  else if(cave){R(0,0,T,T,'#3a2c3f');if((x*7+y*3)%5===0)R(4,6,2,2,'#33263a');if((x+y*5)%7===0)R(11,11,2,1,'#463650')}
+  else{R(0,0,T,T,'#6cc05a');if((x*5+y*3)%4===0)R(3,5,1,2,'#58a84a');if((x*3+y*7)%5===0)R(11,10,1,2,'#58a84a')}
+  switch(t){
+    case 'T':R(0,0,T,T,'#3f8f45');R(2,1,12,10,'#2f6e3a');R(4,0,8,3,'#3b8445');R(3,3,4,3,'#4aa055');R(7,11,3,5,'#6b4428');break;
+    case ',':{const sw=Math.sin(tick/400+x)*1;R(1+sw,6,2,8,'#3f9a3a');R(6,4,2,10,'#4aa845');R(11-sw,7,2,7,'#3f9a3a');R(13,3,2,11,'#55b84a');break}
+    case '=':R(0,0,T,T,'#d9b77a');if((x+y)%3===0)R(5,6,2,2,'#c49f62');R(11,11,2,1,'#c49f62');break;
+    case '~':{R(0,0,T,T,'#3d7fd8');const o=(tick/250+x)%8|0;R(o,4,4,1,'#9fd0ff');R((o+6)%12,11,3,1,'#9fd0ff');break}
+    case 'H':R(0,0,T,T,'#c97a4a');R(0,0,T,2,'#8a3f2a');R(0,6,T,1,'#a65a35');R(0,12,T,1,'#a65a35');R(3,3,3,3,'#ffe9a8');break;
+    case 'd':R(0,0,T,T,'#c97a4a');R(4,3,8,13,'#5a3422');R(10,9,1,1,'#e0b040');break;
+    case '*':{const c=['#ff6b9a','#ffd23f','#ffffff'][(x+y)%3];R(3,4,3,3,c);R(9,8,3,3,c);R(4,5,1,1,'#ffd23f');R(10,9,1,1,'#ff6b9a');break}
+    case 'C':R(2,4,12,10,'#8a5a2b');R(2,4,12,3,'#a6703a');R(2,8,12,1,'#5a3a1a');R(7,7,2,3,'#e0b040');if(G.opened[G.m+','+x+','+y])R(3,5,10,2,'#2a1a10');break;
+    case '#':R(0,0,T,T,'#1d1424');R(1,1,6,4,'#2c2036');R(9,6,6,4,'#2c2036');R(3,11,6,4,'#2c2036');break;
+    case 'L':{R(0,0,T,T,'#d83a1f');const g=(tick/200+x+y)%2|0;R(2,3,5,2,g?'#ffb03a':'#ff7a2a');R(9,10,4,2,g?'#ff7a2a':'#ffb03a');break}
+    case 'S':R(1,2,14,12,'#2a6cb8');R(3,4,10,8,'#6fd0ff');R(5,5+(tick/300|0)%3,2,1,'#fff');break;
+    case 'W':R(0,0,T,T,'#e8d6b0');R(0,12,T,4,'#7a5032');R(0,0,T,2,'#c9b48c');break;
+    case 'x':R(0,0,T,T,'#5a3422');R(2,2,12,14,'#7a4a2c');R(6,9,4,1,'#e0b040');break;
+    case 'b':R(1,0,14,16,'#f4f4f4');R(1,0,14,5,'#5a8ad8');R(1,12,14,4,'#7a5032');break;
+    case 't':R(0,4,T,8,'#8a5a2b');R(0,4,T,2,'#a6703a');R(2,12,2,4,'#5a3a1a');R(12,12,2,4,'#5a3a1a');if(G.m===4){R(2,2,12,3,'#f4f4f4');R(3,1,3,2,'#d89a4a');R(7,1,3,2,'#c8863a');R(11,1,2,2,'#d89a4a');R(4,1,1,1,'#5a3422');R(8,2,1,1,'#5a3422')}break;
+    case 'k':R(1,0,14,16,'#6b4428');R(2,2,3,5,'#c43c3c');R(5,2,2,5,'#3f8f45');R(8,2,4,5,'#2f6fd6');R(2,9,5,5,'#e0b040');R(8,9,5,5,'#7c4bb8');break;
+    case 'p':R(5,9,6,7,'#c97a4a');R(4,2,3,4,'#4aa845');R(9,1,3,5,'#4aa845');R(7,0,2,9,'#3f9a3a');R(6,1,3,3,'#ff6b9a');break;
+    case 'g':{const p=(tick%700)/700,dx=p<.35?Math.round(Math.sin(p/.35*Math.PI)*2):0;
+      R(7,0,2,2,'#e8e0c8');R(2+dx,2,12,14,'#3a2014');R(3+dx,3,10,12,'#b8442e');R(4+dx,4,2,9,'#d8664a');R(3+dx,5,10,1,'#3a2014');R(3+dx,12,10,1,'#3a2014');
+      if(p>.08&&p<.2){R(0,7,2,1,'#fff');R(1,5,1,1,'#fff');R(1,10,1,1,'#fff')}break}
+    case 'o':{const f=(tick/200|0)%2;R(1,1,14,15,'#7a7a86');R(1,1,14,3,'#a2a2b0');R(3,1,2,2,'#e04a3a');R(7,1,2,2,'#2a2a30');
+      R(3,6,10,7,'#2a2a30');R(4,7,8,5,f?'#ff9a3a':'#ffb85a');R(5,10,2,1,'#a8582a');R(9,10,2,1,'#a8582a');break}
+    case 'c':R(0,6,16,10,'#c9a06a');R(0,5,16,2,'#e8c89a');R(3,1,9,5,'#e8ecff');R(4,1,7,1,'#f4dca0');R(4,2,7,1,'#cfd6f0');R(12,8,3,3,'#b07a48');break;
+    case '<':case '>':if(cave){R(0,0,T,T,'#120c16')}else{R(0,0,T,T,'#d9b77a')}break;
+  }
+}
+function draw(tick){
+  cx.fillStyle='#000';cx.fillRect(0,0,320,240);
+  const mp=MAPS[G.m].tiles;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)drawTile(mp[y][x],x,y,tick);
+  if(G.m===1&&!G.key&&(tick/90|0)%24<3){const k=(tick/90|0)%24;cx.fillStyle='#fff';cx.fillRect(18*T+7,11*T+4-k,2,2+k*2);cx.fillRect(18*T+4-k,11*T+7,2+k*2,2)}
+  for(const n of NPCS)if(vis(n)){
+    const X=n.x*T,Y=n.y*T;
+    if(n.m===3&&n.name==='카일'){const p=(tick%700)/700,hit=p<.2;spr(cx,HERO,n.pal,X+(hit?2:0),Y-2);
+      cx.fillStyle='#e9b88a';if(hit)cx.fillRect(X+15,Y+8,3,3);else cx.fillRect(X+12,Y+9,2,2);continue}
+    if(n.m===4&&n.name==='리아'){const b=(tick/300|0)%2;spr(cx,HERO,n.pal,X,Y-2+b);
+      cx.fillStyle='#ffd84a';cx.fillRect(X+5,Y+7+b,6,6);cx.fillStyle='#e0a820';cx.fillRect(X+5,Y+10+b,6,1);cx.fillRect(X+7,Y+12+b,2,1);
+      const w=Math.round(Math.sin(tick/120)*2);cx.fillStyle='#c9cede';cx.fillRect(X+16+w,Y+1,1,5);cx.fillStyle='#f2c38b';cx.fillRect(X+14,Y+7+b,2,2);
+      for(let i=0;i<3;i++){const k=((tick/40+i*20)%60)/60;cx.fillStyle=`rgba(255,255,255,${.6*(1-k)})`;cx.fillRect(X-T+5+i*3+Math.round(Math.sin(k*6+i)*1.5),Y-2-k*14,2,2)}
+      continue}
+    spr(cx,HERO,n.pal,X,Y-2+((tick/500|0)%2));}
+  if(G.m===2&&!G.bossDown)boss(cx,148,170,1,tick,false,false,false);
+  if(G.friend&&G.m===G.fm)boss(cx,G.fpx-4,G.fpy-6,1,tick,false,false,true);
+  const bob=G.moving?((G.px+G.py)/4|0)%2:0;
+  cx.save();
+  if(G.dir==='left'){cx.translate(G.px*2+T,0);cx.scale(-1,1)}
+  spr(cx,HERO,PH,G.px,G.py-2-bob,1,G.dir==='up');
+  cx.restore();
+  if(G.m===2){const g=cx.createRadialGradient(G.px+8,G.py+8,30,G.px+8,G.py+8,150);g.addColorStop(0,'#0000');g.addColorStop(1,'#000c');cx.fillStyle=g;cx.fillRect(0,0,320,240)}
+  if(fadeA>0){cx.fillStyle=`rgba(0,0,0,${fadeA})`;cx.fillRect(0,0,320,240)}
+}
+function updHud(){
+  $('hud').textContent=`Lv ${G.lv}${G.lv>=MAXLV?' (MAX)':''}  HP ${G.hp}/${G.mhp}  MP ${G.mp}/${G.mmp}  포션 ${G.potion}${G.cookie?'  쿠키 '+G.cookie:''}`;
+  $('loc').textContent=MAPS[G.m].name;
+}
+
+/* ---------- loop ---------- */
+let last=0;
+function loop(t){
+  const dt=Math.min(50,t-last);last=t;
+  if(G.mode==='map'||G.mode==='fade'||G.mode==='dialog'){
+    if(G.moving){
+      const tx=G.x*T,ty=G.y*T,sp=dt*.11;
+      if(G.friend){const fx=G.fx*T,fy=G.fy*T;G.fpx+=Math.sign(fx-G.fpx)*Math.min(sp,Math.abs(fx-G.fpx));G.fpy+=Math.sign(fy-G.fpy)*Math.min(sp,Math.abs(fy-G.fpy))}
+      G.px+=Math.sign(tx-G.px)*Math.min(sp,Math.abs(tx-G.px));G.py+=Math.sign(ty-G.py)*Math.min(sp,Math.abs(ty-G.py));
+      if(G.px===tx&&G.py===ty){G.moving=false;if(G.mode==='map'){G.mode='busy';arrive().then(()=>{if(G.mode==='busy')G.mode='map'})}}
+    }else if(G.mode==='map'){const d=[...held].pop();if(d)tryMove(d)}
+    draw(t);
+  }
+  if(G.mode==='battle'||G.mode==='menu'||G.mode==='busy'&&B)drawEnemy(t);
+  else if(G.mode==='busy')draw(t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- battle ---------- */
+let B=null;
+const ENEMIES={
+  green:{name:'초록 슬라임',hp:14,atk:6,def:1,exp:6,art:SLIME,pal:SL.green,hit:'몸통 박치기',sp:'idle',drop:'슬라임'},
+  red:{name:'붉은 슬라임',hp:26,atk:10,def:3,exp:15,art:SLIME,pal:SL.red,hit:'몸통 박치기',sp:'idle',drop:'슬라임'},
+  shroom:{name:'독버섯',hp:18,atk:7,def:2,exp:9,art:SHROOM,pal:SL.shroom,hit:'박치기',sp:'poison'},
+  bat:{name:'흡혈 박쥐',hp:15,atk:8,def:1,exp:10,art:BAT,pal:SL.bat,hit:'물어뜯기',sp:'double',evade:.2},
+  ghost:{name:'떠도는 유령',hp:26,atk:10,def:3,exp:16,art:GHOST,pal:SL.ghost,hit:'차가운 손길',sp:'drain',evade:.3},
+  boss:{name:'마왕',hp:170,atk:13,def:4,exp:0,boss:true}
+};
+function drawEnemy(t){
+  ex.clearRect(0,0,128,96);if(!B)return;
+  if(B.e.boss){boss(ex,12,14,4,t,B.rage,B.charge,B.calm);}
+  else{const e=B.e;ex.save();
+    if(e.art===SLIME){const sq=Math.sin(t/180)*1.5;ex.translate(64,88);ex.scale(1+sq*.03,1-sq*.03);spr(ex,SLIME,e.pal,-40,-80,5)}
+    else if(e.art===BAT){spr(ex,BAT,e.pal,24,18+Math.round(Math.sin(t/120)*5),5)}
+    else if(e.art===GHOST){ex.globalAlpha=.75+Math.sin(t/300)*.2;spr(ex,GHOST,e.pal,24,6+Math.round(Math.sin(t/400)*4),5)}
+    else spr(ex,e.art,e.pal,24,10,5);
+    ex.restore()}
+  if(B.dead){ex.fillStyle='rgba(12,7,18,'+Math.min(1,B.dead++/40)+')';ex.fillRect(0,0,128,96)}
+}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const dmgCalc=(a,d,m=1)=>Math.max(1,Math.round((a-d/2)*m*rnd(.85,1.15)));
+function pop(txt,cls,onEnemy=true){
+  const p=document.createElement('div');p.className='pop '+(cls||'');p.textContent=txt;
+  p.style.left=onEnemy?'47%':'72%';p.style.top=onEnemy?'28%':'62%';$('bt').appendChild(p);setTimeout(()=>p.remove(),1000);
+}
+function bstat(){
+  $('ehp').style.width=(B.hp/B.e.hp*100)+'%';
+  $('pst').innerHTML=`<div>용사 Lv ${G.lv}</div><div>HP ${G.hp}/${G.mhp}<div class="bar"><i style="width:${G.hp/G.mhp*100}%"></i></div></div><div class="mp">MP ${G.mp}/${G.mmp}<div class="bar"><i style="width:${G.mp/G.mmp*100}%"></i></div></div>`;
+}
+async function say(txt,ms=1100){$('bmsg').textContent=txt;await wait(ms)}
+async function sayT(txt){$('bmsg').textContent=txt;$('bmsg').classList.add('tap');S.blip();await wait(0);$('bmsg').classList.remove('tap');S.ok()}
+function choice(list){
+  return new Promise(res=>{
+    menu={list,sel:0,sub:null,pick:()=>{const v=menu.list[menu.sel][1];S.ok();$('cmd').innerHTML='';menu=null;G.mode='busy';res(v)}};
+    renderMenu();G.mode='menu';
+  });
+}
+function renderMenu(){
+  const el=menu.el||$('cmd');
+  el.innerHTML=menu.list.map((x,i)=>`<button data-i="${i}" ${x[2]?'disabled':''}>${x[0]}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(!menu)return;menu.sel=+b.dataset.i;menu.pick()});
+  hl();
+}
+async function storyEnd(k){
+  if(k==='run'){await say('용사는 뒤돌아 동굴을 빠져나왔다...',1500);return heroReturn('run')}
+  if(k==='part')return heroReturn('part');
+  G.mode='busy';await fade(1);endBattle();G.mode='busy';
+  Object.assign(G,{friend:true,bossDown:true,m:0,x:10,y:12,px:160,py:192,dir:'up',fm:0,fx:10,fy:13,fpx:160,fpy:208,hp:G.mhp,mp:G.mmp});
+  updHud();mapBgm();await fade(0);G.mode='map';
+  await talk('',['용사는 마왕과 함께 마을로 돌아왔다.']);
+  await talk('마왕',['...다들 나를 보고 있잖아.','촌장이랑 그 꼬마한테라도 인사하라는 거냐? ...알았어, 따라가 주지.']);
+}
+async function epilogue(){
+  G.epi=true;G.mode='busy';await fade(1);
+  await talk('',['그리고 몇 달이 흘렀다...','처음엔 모두가 마왕을 무서워했다.','하지만 마왕은 무너진 다리를 마법으로 고치고, 밤이면 아이들에게 별자리를 가르쳐 주었다.','어느새 마을 사람들은 그녀를 「마왕 언니」라고 부르게 되었다.']);
+  await talk('미나',['마왕 언니! 오늘도 같이 놀아요!']);
+  await talk('마왕',['...시시하긴. 뭐, 오늘만이다.']);
+  await talk('촌장',['허허, 이제 마을이 더 든든하구먼.']);
+  await talk('마왕',['...이봐, 용사.','고마워. 이런 평범한 하루를 줘서.']);
+  ending('hidden');
+}
+const ENDS={
+  normal:['엔딩 1 · 마왕 토벌','마왕은 쓰러졌고, 마을에는 평화가 찾아왔다.\n모두가 용사를 영웅이라 불렀다. ...단 한 사람만 빼고.'],
+  run:['엔딩 2 · 살아남은 용사','용사는 무사히 마을로 돌아왔다.\n마왕은 그 뒤로도 동굴 깊은 곳에 홀로 남았다.'],
+  part:['엔딩 3 · 홀로 남은 마왕','마왕은 다시는 마을에 나타나지 않았다.\n가끔 동굴 쪽에서 쓸쓸한 노랫소리가 들릴 뿐.'],
+  down:['게임 오버','용사는 쓰러졌다...\n급하게 마을로 이송되었다.'],
+  hidden:['히든 엔딩 · 마왕의 친구','처음엔 다들 무서워했지만, 이제 마왕은 마을의 일원이다.\n용사와 마왕은 오늘도 시시한 대화를 나눈다.']
+};
+function ending(k){
+  let got=[];try{got=JSON.parse(localStorage.getItem('mw_endings')||'[]')}catch(e){}
+  if(!got.includes(k))got.push(k);try{localStorage.setItem('mw_endings',JSON.stringify(got))}catch(e){}
+  G.mode='over';if(k==='hidden')S.lv();
+  if(k==='hidden')playSong('theme',{bright:true});else if(k==='down')stopMusic();else playSong('town');
+  const N=Object.keys(ENDS).length,list=Object.keys(ENDS).map(x=>got.includes(x)?'✔ '+ENDS[x][0]:'？ ???').join('\n');
+  screen(ENDS[k][0],ENDS[k][1]+`\n\n발견한 엔딩 ${got.length}/${N}\n`+list,k==='down'?'마을에서 다시 일어서기':'처음부터 다시',k==='down'?revive:restart);
+}
+function restart(){
+  gen++;waiter=null;$('dlg').style.display='none';$('chs').style.display='none';$('chs').innerHTML='';$('cmd').innerHTML='';G.poison=0;
+  $('scr').style.display='none';$('bt').style.display='none';B=null;menu=null;fadeA=0;reset();G.mode='map';updHud();mapBgm();
+  talk('',['어느 조용한 마을.','촌장님이 용사를 찾고 있다. 가까이 가서 [확인]으로 말을 걸어보자.']);
+}
+
+async function encounter(cave){
+  const pool=cave?['ghost','bat','ghost']:G.lv<2?['green','shroom','green']:G.lv<3?['green','shroom','bat']:['shroom','bat','red','bat'];
+  await battle(pool[Math.random()*pool.length|0]);
+}
+async function bossEvent(){
+  G.mode='busy';
+  await talk('마왕',['...인간인가. 여기까지 온 용사는 오랜만이군.','돌아갈 생각이 없다면, 그 대가는 목숨으로 치르게 될 거다.']);
+  await battle('boss');
+}
+async function battle(kind){
+  const e=ENEMIES[kind];
+  G.mode='busy';S.hurt();playSong('battle',{tempo:e.boss?1.12:1});await fade(1);B={e,hp:e.hp,guard:false,charge:false,rage:false,turn:0};
+  $('bt').style.display='block';$('bt').classList.toggle('cave',!!e.boss);$('en').textContent=e.name;
+  $('cmd').innerHTML='';bstat();fadeA=0;
+  await say(e.boss?'마왕이 거대한 낫을 들어 올렸다!':e.name+'이(가) 나타났다!');
+  while(true){
+    B.turn++;G.turns++;B.guard=false;
+    if(B.charge)await say('마왕의 낫날에 어둠의 마력이 소용돌이친다!',900);
+    const r=await chooseCommand();
+    if(r==='run'){
+      if(e.boss){await say('도망칠 수 없다!')}
+      else if(Math.random()<.7){await say('무사히 도망쳤다!');return endBattle()}
+      else await say('도망치지 못했다!');
+    }
+    if(B.end)return storyEnd(B.end);
+    if(B.hp<=0)break;
+    await enemyTurn();
+    if(G.hp<=0)return lose();
+    if(G.poison>0){G.poison--;hurtMe(3);await say('독이 퍼진다! 용사는 3의 피해를 입었다.',900);if(G.hp<=0)return lose()}
+    if(e.boss&&!B.rage&&B.hp<=e.hp/2){B.rage=true;if(mus&&mus.name==='battle')mus.tempo=1.3;S.boom();ecv.classList.remove('hit');void ecv.offsetWidth;ecv.classList.add('hit');await say('마왕이 진심을 내기 시작했다! 눈동자가 붉게 빛난다!',1300);await say('마왕의 공격이 조금 강해졌다. (공격력 +2)',1100)}
+  }
+  B.dead=1;S.boom();
+  if(e.boss){await sayT('마왕: ...결국, 이렇게 되는 건가.');await say('마왕은 어둠 속으로 사라졌다.',1600);return heroReturn(null)}
+  await say(e.name+'을(를) 쓰러뜨렸다!',900);
+  G.wins++;
+  if(G.lv<MAXLV){G.exp+=e.exp;await say(`경험치 ${e.exp}을(를) 얻었다.`,900)}
+  while(G.lv<MAXLV&&G.exp>=G.lv*12){
+    G.exp-=G.lv*12;G.lv++;G.mhp+=9;G.mmp+=3;G.atk+=2;G.def+=1;G.hp=G.mhp;G.mp=G.mmp;S.lv();bstat();
+    await say(`레벨 업! Lv ${G.lv} — HP·MP 전부 회복, 공격력과 방어력이 올랐다!`,1700);
+    if(G.lv>=MAXLV){G.exp=0;await say(`최고 레벨 Lv ${MAXLV}에 도달했다! 더 이상 강해질 수 없다.`,1700)}
+  }
+  if(Math.random()<.12&&!e.boss){G.potion++;await say(e.name+'이(가) 포션을 떨어뜨렸다!',900)}
+  endBattle();
+}
+function endBattle(){
+  G.poison=0;$('bt').style.display='none';B=null;updHud();G.mode='map';mapBgm();
+}
+
+/* command menu */
+let menu=null;
+function chooseCommand(){
+  return new Promise(res=>{
+    const root=[['공격','atk'],['행동','act'],['아이템','item'],['도망','run',B.e.boss]];
+    const acts=[['방어','guard'],['베기 (MP 3)','slash',G.mp<3]];
+    if(G.skSmash)acts.push(['강타 (MP 4)','smash',G.mp<4]);
+    if(G.skTalk)acts.push(['대화','talk']);
+    acts.push(['뒤로','back']);
+    const items=[[`포션 ×${G.potion}`,'potion',G.potion<1]];if(G.cookie)items.push([`쿠키 ×${G.cookie}`,'cookie']);items.push(['뒤로','back']);
+    const show=(list,sub)=>{
+      menu={list,sel:list.findIndex(x=>!x[2]),sub,res,pick};
+      renderMenu();G.mode='menu';
+      $('bmsg').textContent=sub==='act'?'어떤 행동을 할까?':sub==='item'?'무엇을 사용할까?':B.charge?'불길이 온다! 어떻게 할까?':'어떻게 할까?';
+    };
+    async function pick(){
+      const it=menu.list[menu.sel];if(!it||it[2])return;S.ok();const v=it[1];
+      if(v==='act')return show(acts,'act');
+      if(v==='item')return show(items,'item');
+      if(v==='back')return show(root);
+      G.mode='busy';$('cmd').innerHTML='';menu=null;
+      await doAction(v);res(v);
+    }
+    show(root);
+  });
+}
+function hl(){(menu.el||$('cmd')).querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===menu.sel))}
+function menuKey(k){
+  if(!menu)return;const n=menu.list.length;
+  const mv=s=>{let i=menu.sel;for(let c=0;c<n;c++){i=(i+s+n)%n;if(!menu.list[i][2])break}menu.sel=i;S.blip();hl()};
+  const v=menu.el||menu.list.length<=3?1:2;
+  if(k==='right'||k==='down')mv(k==='down'?v:1);
+  else if(k==='left'||k==='up')mv(k==='up'?-v:-1);
+  else if(k==='A')menu.pick();
+  else if(k==='B'&&menu.sub){const b=menu.list.findIndex(x=>x[1]==='back');menu.sel=b;menu.pick()}
+}
+function hitEnemy(d){B.hp=Math.max(0,B.hp-d);S.hit();ecv.classList.remove('hit');void ecv.offsetWidth;ecv.classList.add('hit');pop(d);bstat()}
+async function doAction(v){
+  if(v==='atk'&&B.e.evade&&Math.random()<B.e.evade){
+    await say('용사의 공격!',450);await say(B.e.art===GHOST?'공격이 유령을 스쳐 지나갔다!':B.e.name+'이(가) 재빠르게 피했다!',900);
+  }else if(v==='atk'){
+    const crit=Math.random()<.1,d=dmgCalc(atk(),B.e.def,crit?2:1);
+    await say('용사의 공격!',450);if(crit)await say('회심의 일격!',500);hitEnemy(d);await say(`${B.e.name}에게 ${d}의 피해!`,800);
+  }else if(v==='slash'){
+    G.mp-=3;const d=dmgCalc(atk(),B.e.def,1.4);await say('용사의 베기!',500);hitEnemy(d);await say(`${B.e.name}에게 ${d}의 피해!`,800);
+  }else if(v==='smash'){
+    G.mp-=4;const d=dmgCalc(atk(),B.e.def,1.9);await say('용사의 강타!',500);hitEnemy(d);await say(`${B.e.name}에게 ${d}의 큰 피해!`,800);
+  }else if(v==='potion'){
+    G.potion--;const h=Math.min(G.mhp-G.hp,30);G.hp+=h;S.heal();pop('+'+h,'heal',false);bstat();await say(`포션을 마셨다. HP가 ${h} 회복되었다.`,900);
+  }else if(v==='cookie'){
+    G.cookie--;const h=Math.min(G.mhp-G.hp,30);G.hp+=h;S.heal();pop('+'+h,'heal',false);bstat();await say(`리아의 쿠키를 먹었다. 달콤하다! HP가 ${h} 회복되었다.`,1000);
+  }else if(v==='talk'){
+    if(!B.e.boss){await say(`용사는 ${B.e.name}에게 말을 걸어보았다.`,700);await say('...대화가 통하지 않는다!',900);return}
+    B.talk=(B.talk||0)+1;
+    await say('용사는 마왕에게 말을 걸었다.',700);
+    if(B.talk<6){await sayT('마왕: '+['시시한 대화 따윈 안 한다.','시간 낭비일 텐데?','......'][Math.min(B.talk,3)-1]);return}
+    B.charge=false;
+    playSong('theme');
+    await sayT('마왕: ...특별히 살려줄 테니 나가라.');
+    if(await choice([['도망간다','run'],['계속 대화한다','go']])==='run'){B.end='run';return}
+    await sayT('마왕: 왜 안 나가는 거지?');
+    await sayT('마왕: 나랑 친구가 되고 싶다는... 그런 시시한 짓은 아니겠지?');
+    await sayT('마왕: 난 그런 거 필요 없어. 너랑 대화하는 것도 질렸어.');
+    await sayT('마왕: 여기서 죽여줄게.');
+    if(await choice([['도망간다','run'],['계속 대화한다','go']])==='run'){B.end='run';return}
+    await sayT('마왕: ......');
+    await sayT('마왕: ...마왕의 DNA를 가진 자도, 평범하게 살 수 있을까?');
+    if(await choice([['할 수 있다','yes'],['할 수 없다','no']])==='no'){
+      await sayT('마왕: 하하... 그렇지. 어쩔 수 없는 거겠지.');B.dead=1;await say('마왕은 어둠 속으로 모습을 감췄다.',1600);B.end='part';return}
+    await sayT('용사: 할 수 있어. 내가 도와줄게.');
+    await sayT('용사: 너의 친구가 되어서.');
+    B.calm=true;await sayT('마왕: ......하.');
+    await sayT('마왕: 하하하! 이렇게 생각 없는 녀석이 용사가 될 줄이야.');
+    await sayT('마왕은 낫을 내려놓았다.');
+    B.end='friend';return;
+  }else if(v==='guard'){
+    B.guard=true;G.mp=Math.min(G.mmp,G.mp+2);S.ok();bstat();await say('용사는 방패를 들어 몸을 지켰다! (MP +2)',800);
+  }
+  bstat();
+}
+function hurtMe(d){G.hp=Math.max(0,G.hp-d);S.hurt();$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go');pop(d,'me',false);bstat()}
+async function enemyTurn(){
+  const e=B.e,A=e.atk+(B.rage?2:0),def=G.def;
+  if(!e.boss){
+    const g=d=>B.guard?Math.max(1,Math.round(d*.4)):d,r=Math.random();
+    if(e.sp==='idle'&&r<.15){await say(`${e.name}은(는) 몸을 부풀리고 있다...`,800);return}
+    if(e.sp==='poison'&&r<.3){const d=g(dmgCalc(A,def,.6));await say(`${e.name}이(가) 독 포자를 뿜었다!`,600);hurtMe(d);
+      if(!B.guard){G.poison=3;await say(`${d}의 피해! 용사는 독에 걸렸다!`,1000)}else await say(`${d}의 피해! 방어 덕분에 독은 피했다.`,1000);return}
+    if(e.sp==='double'&&r<.3){await say(`${e.name}의 연속 물어뜯기!`,600);for(let i=0;i<2;i++){const d=g(dmgCalc(A,def,.6));hurtMe(d);await say(`${d}의 피해!`,500)}return}
+    if(e.sp==='drain'&&r<.3){const d=g(dmgCalc(A,def,.5));await say(`${e.name}의 저주!`,600);G.mp=Math.max(0,G.mp-3);hurtMe(d);await say(`${d}의 피해! MP를 3 빼앗겼다.`,1000);return}
+    let d=g(dmgCalc(A,def));
+    await say(`${e.name}의 ${e.hit}!`,500);hurtMe(d);await say(`용사는 ${d}의 피해를 입었다.`,800);return;
+  }
+  if(B.charge){
+    B.charge=false;S.boom();await say('어둠의 낫 오의 「나이트폴」!!',700);
+    let d=dmgCalc(A,def,2.7);if(B.guard){d=Math.max(1,Math.round(d*.2));hurtMe(d);await say(`방어 성공! 피해를 ${d}(으)로 줄였다!`,1100)}
+    else{hurtMe(d);await say(`용사는 ${d}의 엄청난 피해를 입었다!`,1100)}
+    return;
+  }
+  const r=Math.random(),pc=.25;
+  if(r<pc&&B.turn>1){B.charge=true;S.boom();await say('마왕이 낫에 어둠의 마력을 모으기 시작했다...!',1400);return}
+  if(r<pc+.15){await say('마왕의 마력 흡수!',600);let d=dmgCalc(A,def,.7);if(B.guard)d=Math.max(1,Math.round(d*.4));G.mp=Math.max(0,G.mp-2);hurtMe(d);await say(`${d}의 피해! MP를 2 빼앗겼다.`,900);return}
+  let d=dmgCalc(A,def);if(B.guard)d=Math.max(1,Math.round(d*.4));
+  await say('마왕의 어둠의 낫!',600);hurtMe(d);await say(`용사는 ${d}의 피해를 입었다.`,800);
+}
+
+/* ---------- end screens ---------- */
+function screen(h,p,btn,fn){
+  $('scr').innerHTML=`<div><h2></h2><p></p><button></button></div>`;
+  $('scr').querySelector('h2').textContent=h;$('scr').querySelector('p').textContent=p;
+  const b=$('scr').querySelector('button');b.textContent=btn;b.onclick=fn;$('scr').style.display='grid';
+}
+async function lose(){
+  stopMusic();await say('용사는 쓰러졌다...',1500);
+  $('bt').style.display='none';B=null;G.poison=0;G.mode='over';
+  ending('down');
+}
+async function revive(){
+  $('scr').style.display='none';fadeA=0;
+  Object.assign(G,{m:0,x:10,y:12,px:160,py:192,dir:'up',hp:G.mhp,mp:G.mmp,fm:0,fx:10,fy:12,fpx:160,fpy:192,mode:'map'});updHud();mapBgm();
+  await talk('',['...눈을 떠 보니 마을이다.','쓰러진 용사를 누군가 마을까지 업고 와 준 모양이다.','HP와 MP가 모두 회복되었다.']);
+}
+$('rs').onclick=()=>{if(G.mode==='title'||$('cf').style.display==='grid')return;cfPrev=G.mode;G.mode='confirm';$('cf').style.display='grid';$('cfn').focus()};
+let cfPrev='map';
+$('cfn').onclick=()=>{$('cf').style.display='none';G.mode=cfPrev};
+$('cfy').onclick=()=>{$('cf').style.display='none';restart()};
+$('go').onclick=()=>{S.ok();$('scr').style.display='none';G.mode='map';updHud();mapBgm();
+  talk('',['어느 조용한 마을.','촌장님이 용사를 찾고 있다. 가까이 가서 [확인]으로 말을 걸어보자.'])};
+draw(0);updHud();
+}
+</script>
+</body>
+</html>
